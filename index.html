@@ -56,6 +56,8 @@ video{display:block;width:100%;border-radius:6px;background:#000}
 #leitura{display:block;margin:0 auto;background:#1d2427;touch-action:none}
 html.foco{scrollbar-width:none}
 html.foco::-webkit-scrollbar{display:none}
+label.ck2{flex-direction:row;align-items:center;gap:6px;color:#fff;font-size:12px}
+html.gtela body{transform:rotate(180deg);min-height:100vh}
 @media(max-width:700px){.app{flex-direction:column}.lateral{width:auto;flex:none;height:auto;position:static}}
 
 #escolha{position:fixed;inset:0;background:#141a1c;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
@@ -130,6 +132,15 @@ body.cel .lateral>h1,body.cel .lateral>.painelRemoto{display:flex}
 <label>Medidas fixas
 <small>YouTube 1280×720<br>15 quadros/s · leve</small></label>
 </div>
+<div class="duo">
+<label>Coluna da marca
+<select id="col"><option value="c" selected>Completa</option><option value="f">Só bandeira</option></select></label>
+<label title="Menor = câmera mais longe">Zoom <span id="zV">1.00×</span>
+<input type="range" id="zoom" min="0.3" max="2" step="0.05" value="1"></label>
+</div>
+<label class="ck2"><input type="checkbox" id="priv"> PDF só para mim (não sai no vídeo)</label>
+<label class="ck2"><input type="checkbox" id="gcam"> Câmera de cabeça para baixo</label>
+<label class="ck2"><input type="checkbox" id="gtela"> Tela do celular de cabeça para baixo</label>
 <div id="pg">Página 0 / 0</div>
 <div class="grade4">
 <button id="bAnt" title="Página anterior">◀</button>
@@ -236,7 +247,7 @@ const FLAG="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZIAAADkCAYAAACyjqKSAA
 const cv=$('previa'),c=cv.getContext('2d',{alpha:false});cv.width=W;cv.height=H;
 const cvL=$('leitura'),cl=cvL.getContext('2d');
 let verPrevia=false,ultLeit='';
-function leituraOn(){return modo==='pc'&&!verPrevia}
+function leituraOn(){return(modo==='pc'||(modo==='sozinho'&&$('priv').checked))&&!verPrevia}
 const vCam=modo==='pc'?(()=>{const c=document.createElement('canvas');c.width=16;c.height=9;Object.defineProperty(c,'videoWidth',{get:()=>c.width});Object.defineProperty(c,'videoHeight',{get:()=>c.height});return c})():document.createElement('video');vCam.muted=true;vCam.playsInline=true;
 const flagImg=new Image();
 let brand=null,brandKey='',brandN=null,brandNKey='';
@@ -263,12 +274,14 @@ if(document.fonts&&document.fonts.load){
 }
 
 function geomCalc(){
-  const colW=parseInt($('tam').value);
+  const colW=$('col').value==='f'?0:parseInt($('tam').value);
   const side=$('pos').value;
-  const m=Math.round(colW*0.06);
+  const flag=$('col').value==='f';
+  const m=flag?14:Math.round(colW*0.06);
   const colX=side==='r'?W-colW:0;
-  const d=Math.min(colW-2*m,230),fTop=$('rosto').value==='s';
-  return{colW,side,colX,ax:side==='r'?0:colW,aw:W-colW,d,cx:colX+Math.round((colW-d)/2),cy:fTop?m:H-m-d,m,fTop};
+  const d=flag?170:Math.min(colW-2*m,230),fTop=$('rosto').value==='s';
+  const cx=flag?(side==='r'?W-d-m:m):colX+Math.round((colW-d)/2);
+  return{colW,side,colX,ax:side==='r'?0:colW,aw:W-colW,d,cx,cy:fTop?m:H-m-d,m,fTop};
 }
 let gC=null;function geom(){return gC||(gC=geomCalc())}
 let zi=0,xo=0;const ZS=[1];
@@ -335,12 +348,27 @@ async function renderPage(n,rw){
   rendering.delete(key);
 }
 
+function camDraw(x,dx,dy,dw,dh){
+  const vw=vCam.videoWidth,vh=vCam.videoHeight;
+  const z=parseFloat($('zoom').value)||1;
+  const s=Math.max(dw/vw,dh/vh)*z,w=vw*s,h=vh*s;
+  x.save();x.beginPath();x.rect(dx,dy,dw,dh);x.clip();
+  if(z<1){x.fillStyle=DEEP2;x.fillRect(dx,dy,dw,dh)}
+  x.translate(dx+dw/2,dy+dh/2);
+  if($('gcam').checked)x.rotate(Math.PI);
+  x.drawImage(vCam,-w/2,-h/2,w,h);
+  x.restore();
+}
+function marcaBandeira(g){
+  if(!(flagImg.complete&&flagImg.naturalWidth))return;
+  const fw=150,fh=Math.round(fw*flagImg.naturalHeight/flagImg.naturalWidth),mm=18;
+  c.save();c.globalAlpha=0.8;c.drawImage(flagImg,g.side==='r'?W-fw-mm:mm,H-fh-mm,fw,fh);c.restore();
+}
 function circulo(x,px,py,d){
   const cx=px+d/2,cy=py+d/2;
   if(camOn&&vCam.videoWidth){
     x.save();x.beginPath();x.arc(cx,cy,d/2,0,Math.PI*2);x.clip();
-    const s=Math.min(vCam.videoWidth,vCam.videoHeight);
-    x.drawImage(vCam,(vCam.videoWidth-s)/2,(vCam.videoHeight-s)/2,s,s,px,py,d,d);
+    camDraw(x,px,py,d,d);
     x.restore();
     x.lineWidth=5;x.strokeStyle=TEAL;
   }else{
@@ -395,18 +423,17 @@ function faceSceneH(g,a){
   c.save();c.globalAlpha=a;
   c.save();c.beginPath();c.rect(g.ax,0,g.aw,H);c.clip();
   if(camOn&&vCam.videoWidth){
-    const s=Math.max(g.aw/vCam.videoWidth,H/vCam.videoHeight);
-    const dw=vCam.videoWidth*s,dh=vCam.videoHeight*s;
-    c.drawImage(vCam,g.ax+(g.aw-dw)/2,(H-dh)/2,dw,dh);
+    camDraw(c,g.ax,0,g.aw,H);
   }else{
     c.fillStyle=DEEP2;c.fillRect(g.ax,0,g.aw,H);
     c.fillStyle='#bfe0e3';c.font='24px Arial';c.textAlign='center';c.textBaseline='middle';
     c.fillText('Ligue a câmera',g.ax+g.aw/2,H/2);
   }
   c.restore();
+  if(g.colW>0){
   const k=g.colW+g.side+(g.fTop?'t':'b');
   if(!brandN||brandNKey!==k){brandN=buildBrand(g,true);brandNKey=k;}
-  c.drawImage(brandN,g.colX,0);
+  c.drawImage(brandN,g.colX,0);}
   c.restore();
 }
 
@@ -519,12 +546,14 @@ function drawH(g){
       c.fillText('Abra um PDF para começar',g.ax+g.aw/2,H/2);
     }
     c.restore();
+    if(g.colW>0){
     const k=g.colW+g.side+(g.fTop?'t':'b');
     if(!brand||brandKey!==k){brand=buildBrand(g);brandKey=k;}
-    c.drawImage(brand,g.colX,0);
+    c.drawImage(brand,g.colX,0);}
     circulo(c,g.cx,g.cy,g.d);
   }else{c.fillStyle='#000';c.fillRect(0,0,W,H);}
   if(cena<0.999)faceSceneH(g,1-cena);
+  if(g.colW===0)marcaBandeira(g);
 }
 
 function draw(){
@@ -532,7 +561,7 @@ function draw(){
   cena+=(alvoCena-cena)*0.3;
   if(Math.abs(alvoCena-cena)<0.02)cena=alvoCena;
   const g=syncView();
-  if(leituraOn()){drawLeitura();return}
+  if(leituraOn()){drawLeitura();if(modo==='sozinho')drawH(g);return}
   drawH(g);
 }
 const worker=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'])));
@@ -565,10 +594,27 @@ function aplicaFmt(){
 aplicaFmt();
 
 function setAlvo(a){
+  if($('priv').checked)a=0;
   alvoCena=a;
   $('bCena').textContent=a===0?'Mostrar PDF ▶':'◀ Tela inteira';
 }
 $('bCena').onclick=()=>setAlvo(alvoCena===0?1:0);
+const CK=['priv','gcam','gtela'];
+function salvaOpc(){try{const o={col:$('col').value,zoom:$('zoom').value};CK.forEach(k=>o[k]=$(k).checked);localStorage.setItem('gdaula_opc',JSON.stringify(o))}catch(e){}}
+function aplicaOpc(){
+  $('zV').textContent=(+$('zoom').value).toFixed(2)+'×';
+  document.documentElement.classList.toggle('gtela',modo!=='pc'&&$('gtela').checked);
+  const p=$('priv').checked;
+  if(p)setAlvo(0);
+  $('bCena').disabled=p;
+  const b=$('bPrev');if(b&&modo==='sozinho')b.style.display=p?'':'none';
+  gC=null;
+}
+try{const o=JSON.parse(localStorage.getItem('gdaula_opc')||'{}');if(o.col)$('col').value=o.col;if(o.zoom)$('zoom').value=o.zoom;CK.forEach(k=>{if(k in o)$(k).checked=!!o[k]})}catch(e){}
+['col','zoom'].forEach(k=>$(k).addEventListener('input',()=>{salvaOpc();aplicaOpc()}));
+['col','zoom'].forEach(k=>$(k).addEventListener('change',function(){this.blur()}));
+CK.forEach(k=>$(k).addEventListener('change',function(){salvaOpc();aplicaOpc();aplicaFmt();this.blur()}));
+aplicaOpc();aplicaFmt();
 
 function atualizaPg(){$('pg').textContent='Página '+cur+' / '+pages}
 function rolar(dy){
@@ -863,7 +909,9 @@ if(modo==='cel'){
     if(!d||!d.t)return;
     switch(d.t){
       case 'v':
-        ['pos','tam','rosto'].forEach(k=>{if(d[k]!==undefined&&$(k).value!==String(d[k]))$(k).value=d[k]});
+        ['pos','tam','rosto','col','zoom'].forEach(k=>{if(d[k]!==undefined&&$(k).value!==String(d[k]))$(k).value=d[k]});
+        if(d.priv!==undefined){$('priv').checked=!!d.priv;$('gcam').checked=!!d.gcam;$('gtela').checked=!!d.gtela}
+        aplicaOpc();
         if(d.alvo!==undefined&&alvoCena!==d.alvo)setAlvo(d.alvo);
         gC=null;
         if(pdf){cur=Math.min(pages,Math.max(1,d.cur));y=d.y;xo=d.xo;lastRW=RW();atualizaPg()}
@@ -953,7 +1001,7 @@ if(modo==='pc'){
   }
   setInterval(()=>{
     if(!conn||!conn.open)return;
-    const o={t:'v',cur,y:Math.round(y),xo:Math.round(xo),alvo:alvoCena,pos:$('pos').value,tam:$('tam').value,rosto:$('rosto').value};
+    const o={t:'v',cur,y:Math.round(y),xo:Math.round(xo),alvo:alvoCena,pos:$('pos').value,tam:$('tam').value,rosto:$('rosto').value,col:$('col').value,zoom:$('zoom').value,priv:$('priv').checked?1:0,gcam:$('gcam').checked?1:0,gtela:$('gtela').checked?1:0};
     const s=JSON.stringify(o);if(s!==envAnt){envAnt=s;env(o)}
   },100);
   setInterval(()=>{if(conn&&conn.open&&Date.now()-ultimoSt>6000)pcSt('Sem sinal do celular… (a tela apagou?)')},1500);
@@ -1028,6 +1076,12 @@ if(modo==='pc'){
   };
   $('iniciar').disabled=true;
   msg('Conecte o celular com o código e abra o PDF.');
+}
+if(modo==='sozinho'){
+  const bP=document.createElement('button');bP.id='bPrev';bP.textContent='Ver como sai no vídeo';
+  $('lateral').insertBefore(bP,$('bCena').nextSibling);
+  bP.onclick=()=>{verPrevia=!verPrevia;bP.textContent=verPrevia?'Voltar à leitura':'Ver como sai no vídeo';aplicaFmt()};
+  aplicaOpc();
 }
 }
 
