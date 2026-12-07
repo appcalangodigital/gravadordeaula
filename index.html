@@ -139,7 +139,7 @@ body.cel .lateral>h1,body.cel .lateral>.painelRemoto{display:flex}
 <input type="range" id="zoom" min="0.3" max="2" step="0.05" value="1"></label>
 </div>
 <label class="ck2"><input type="checkbox" id="priv"> PDF só para mim (não sai no vídeo)</label>
-<label class="ck2"><input type="checkbox" id="gcam"> Câmera de cabeça para baixo</label>
+<label>Girar câmera<select id="gcam"><option value="0">Normal</option><option value="90">90° (celular deitado)</option><option value="180">180° (cabeça para baixo)</option><option value="270">270° (deitado, outro lado)</option></select></label>
 <label class="ck2"><input type="checkbox" id="gtela"> Tela do celular de cabeça para baixo</label>
 <div id="pg">Página 0 / 0</div>
 <div class="grade4">
@@ -348,15 +348,32 @@ async function renderPage(n,rw){
   rendering.delete(key);
 }
 
-function camDraw(x,dx,dy,dw,dh){
-  const vw=vCam.videoWidth,vh=vCam.videoHeight;
-  const z=parseFloat($('zoom').value)||1;
-  const s=Math.max(dw/vw,dh/vh)*z,w=vw*s,h=vh*s;
+const bgc=document.createElement('canvas'),bgx=bgc.getContext('2d');
+function camPut(x,dx,dy,dw,dh,z){
+  const vw=vCam.videoWidth,vh=vCam.videoHeight,ang=parseInt($('gcam').value)||0;
+  const ew=ang%180?vh:vw,eh=ang%180?vw:vh;
+  const s=Math.max(dw/ew,dh/eh)*z,w=vw*s,h=vh*s;
   x.save();x.beginPath();x.rect(dx,dy,dw,dh);x.clip();
-  if(z<1){x.fillStyle=DEEP2;x.fillRect(dx,dy,dw,dh)}
   x.translate(dx+dw/2,dy+dh/2);
-  if($('gcam').checked)x.rotate(Math.PI);
+  if(ang)x.rotate(ang*Math.PI/180);
   x.drawImage(vCam,-w/2,-h/2,w,h);
+  x.restore();
+}
+function camDraw(x,dx,dy,dw,dh){
+  let z=parseFloat($('zoom').value)||1;
+  {const ang=parseInt($('gcam').value)||0,vw=vCam.videoWidth,vh=vCam.videoHeight,ew=ang%180?vh:vw,eh=ang%180?vw:vh;
+   if(z<1&&ew/eh>=dw/dh-0.01)z=1;}
+  x.save();x.beginPath();x.rect(dx,dy,dw,dh);x.clip();
+  if(z<1){
+    // fundo desfocado (a própria imagem ampliada) para não ficar faixa escura
+    const bw=48,bh=Math.max(8,Math.round(48*dh/dw));
+    if(bgc.width!==bw||bgc.height!==bh){bgc.width=bw;bgc.height=bh}
+    camPut(bgx,0,0,bw,bh,1);
+    x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+    x.drawImage(bgc,dx,dy,dw,dh);
+    x.fillStyle='rgba(0,0,0,.3)';x.fillRect(dx,dy,dw,dh);
+  }
+  camPut(x,dx,dy,dw,dh,z);
   x.restore();
 }
 function marcaBandeira(g){
@@ -577,7 +594,7 @@ function ajustaTela(){
   const p=document.querySelector('.principal');
   const foco=$('lateral').classList.contains('oculta');
   p.classList.toggle('foco',foco);document.documentElement.classList.toggle('foco',foco);
-  const aw=foco?document.documentElement.clientWidth-16:p.clientWidth-12,ah=foco?innerHeight-40:innerHeight-44;
+  const aw=foco?document.documentElement.clientWidth-16:p.clientWidth-12,ah=foco?innerHeight-12:innerHeight-44;
   const r=16/9;
   if(!gravando){const nw=Math.round(H*r/2)*2;if(nw!==W){W=nw;cv.width=W;brand=null;gC=null;}}
   cv.style.width=Math.floor(Math.min(aw,ah*r))+'px';
@@ -599,8 +616,8 @@ function setAlvo(a){
   $('bCena').textContent=a===0?'Mostrar PDF ▶':'◀ Tela inteira';
 }
 $('bCena').onclick=()=>setAlvo(alvoCena===0?1:0);
-const CK=['priv','gcam','gtela'];
-function salvaOpc(){try{const o={col:$('col').value,zoom:$('zoom').value};CK.forEach(k=>o[k]=$(k).checked);localStorage.setItem('gdaula_opc',JSON.stringify(o))}catch(e){}}
+const CK=['priv','gtela'];
+function salvaOpc(){try{const o={col:$('col').value,zoom:$('zoom').value,gcam:$('gcam').value};CK.forEach(k=>o[k]=$(k).checked);localStorage.setItem('gdaula_opc',JSON.stringify(o))}catch(e){}}
 function aplicaOpc(){
   $('zV').textContent=(+$('zoom').value).toFixed(2)+'×';
   document.documentElement.classList.toggle('gtela',modo!=='pc'&&$('gtela').checked);
@@ -610,9 +627,9 @@ function aplicaOpc(){
   const b=$('bPrev');if(b&&modo==='sozinho')b.style.display=p?'':'none';
   gC=null;
 }
-try{const o=JSON.parse(localStorage.getItem('gdaula_opc')||'{}');if(o.col)$('col').value=o.col;if(o.zoom)$('zoom').value=o.zoom;CK.forEach(k=>{if(k in o)$(k).checked=!!o[k]})}catch(e){}
-['col','zoom'].forEach(k=>$(k).addEventListener('input',()=>{salvaOpc();aplicaOpc()}));
-['col','zoom'].forEach(k=>$(k).addEventListener('change',function(){this.blur()}));
+try{const o=JSON.parse(localStorage.getItem('gdaula_opc')||'{}');if(o.col)$('col').value=o.col;if(o.zoom)$('zoom').value=o.zoom;if(o.gcam!==undefined)$('gcam').value=o.gcam===true?'180':o.gcam===false?'0':String(o.gcam);CK.forEach(k=>{if(k in o)$(k).checked=!!o[k]})}catch(e){}
+['col','zoom','gcam'].forEach(k=>$(k).addEventListener('input',()=>{salvaOpc();aplicaOpc()}));
+['col','zoom','gcam'].forEach(k=>$(k).addEventListener('change',function(){this.blur()}));
 CK.forEach(k=>$(k).addEventListener('change',function(){salvaOpc();aplicaOpc();aplicaFmt();this.blur()}));
 aplicaOpc();aplicaFmt();
 
@@ -909,8 +926,8 @@ if(modo==='cel'){
     if(!d||!d.t)return;
     switch(d.t){
       case 'v':
-        ['pos','tam','rosto','col','zoom'].forEach(k=>{if(d[k]!==undefined&&$(k).value!==String(d[k]))$(k).value=d[k]});
-        if(d.priv!==undefined){$('priv').checked=!!d.priv;$('gcam').checked=!!d.gcam;$('gtela').checked=!!d.gtela}
+        ['pos','tam','rosto','col','zoom','gcam'].forEach(k=>{if(d[k]!==undefined&&$(k).value!==String(d[k]))$(k).value=d[k]});
+        if(d.priv!==undefined){$('priv').checked=!!d.priv;$('gtela').checked=!!d.gtela}
         aplicaOpc();
         if(d.alvo!==undefined&&alvoCena!==d.alvo)setAlvo(d.alvo);
         gC=null;
@@ -1001,7 +1018,7 @@ if(modo==='pc'){
   }
   setInterval(()=>{
     if(!conn||!conn.open)return;
-    const o={t:'v',cur,y:Math.round(y),xo:Math.round(xo),alvo:alvoCena,pos:$('pos').value,tam:$('tam').value,rosto:$('rosto').value,col:$('col').value,zoom:$('zoom').value,priv:$('priv').checked?1:0,gcam:$('gcam').checked?1:0,gtela:$('gtela').checked?1:0};
+    const o={t:'v',cur,y:Math.round(y),xo:Math.round(xo),alvo:alvoCena,pos:$('pos').value,tam:$('tam').value,rosto:$('rosto').value,col:$('col').value,zoom:$('zoom').value,priv:$('priv').checked?1:0,gcam:$('gcam').value,gtela:$('gtela').checked?1:0};
     const s=JSON.stringify(o);if(s!==envAnt){envAnt=s;env(o)}
   },100);
   setInterval(()=>{if(conn&&conn.open&&Date.now()-ultimoSt>6000)pcSt('Sem sinal do celular… (a tela apagou?)')},1500);
