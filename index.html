@@ -914,20 +914,33 @@ function baixa(tag){
   msg('Baixando '+nome+' ('+mb+' MB)... Se nada aparecer, use o link abaixo do vídeo.');
 }
 $('baixarH').onclick=()=>baixa('H');
+function dmsg(t){
+  msg(t);
+  let e=document.getElementById('drvToast');
+  if(!e){e=document.createElement('div');e.id='drvToast';e.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:120;background:#0d3b41;color:#fff;border:1px solid #2ee6d6;border-radius:10px;padding:10px;font:600 14px Arial,sans-serif;text-align:center';document.body.appendChild(e)}
+  e.textContent=t;e.style.display='block';clearTimeout(e._t);
+  if(!/enviando|preparando/i.test(t))e._t=setTimeout(()=>{e.style.display='none'},15000);
+}
 let subindo=false;
 async function subirDrive(tag){
   if(subindo)return;
   const o=recs.find(r=>r.tag===tag);
-  if(!o||!o.blob||o.blob.size<2000){msg('Não há vídeo pronto para enviar ao Drive.');return}
+  if(!o||!o.blob||o.blob.size<2000){dmsg('Não há vídeo pronto para enviar ao Drive.');return}
   let cf={};try{cf=JSON.parse(localStorage.getItem('gdaula_drive')||'{}')}catch(e){}
-  if(!cf.url){msg('Drive não configurado. Toque em "Configurar Drive" no computador (ou no menu do celular).');return}
+  if(!cf.url){
+    const u=prompt('Cole o link do Apps Script (termina em /exec):','');
+    if(!u){dmsg('Drive não configurado: faltou o link.');return}
+    const p=prompt('Digite a senha que você pôs no script:','');
+    if(p===null){dmsg('Drive não configurado: faltou a senha.');return}
+    cf={url:u.trim(),senha:p};try{localStorage.setItem('gdaula_drive',JSON.stringify(cf))}catch(e){}
+  }
   subindo=true;
   const mp4=(mimeAtual||'').includes('mp4'),ext=mp4?'mp4':'webm';
   const nome=nomeArq(ext);
   const total=o.blob.size,CH=2*1048576;
   const chama=async obj=>{obj.senha=cf.senha||'';const r=await fetch(cf.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(obj)});return await r.json()};
   try{
-    msg('Drive: preparando o envio...');
+    dmsg('Drive: preparando o envio...');
     let r=await chama({k:'ini',nome,mime:o.blob.type||(mp4?'video/mp4':'video/webm'),total});
     if(!r.ok)throw new Error(r.erro||'erro');
     const id=r.id;let off=0,falhas=0;
@@ -938,15 +951,18 @@ async function subirDrive(tag){
         r=await chama({k:'ch',id,ini:off,total,d});
         if(!r.ok)throw new Error(r.erro||'erro');
         off=fim;falhas=0;
-        msg('Drive: enviando '+Math.round(off/total*100)+'% (não feche esta tela)');
+        dmsg('Drive: enviando '+Math.round(off/total*100)+'% (não feche esta tela)');
       }catch(e){
         if(++falhas>5)throw e;
         await new Promise(x=>setTimeout(x,1500*falhas));
         try{const t=await chama({k:'st',id,total});if(t.ok&&typeof t.prox==='number')off=t.prox}catch(e2){}
       }
     }
-    msg('Vídeo enviado ao Drive ✔ Pasta "Gravador de Aula": '+nome);
-  }catch(e){msg('Falha ao enviar ao Drive: '+(e.message||e)+'. Use Baixar como reserva.')}
+    dmsg('Vídeo enviado ao Drive ✔ Pasta "Gravador de Aula": '+nome);
+  }catch(e){
+    let m=String(e.message||e);
+    if(/Failed to fetch|NetworkError|Load failed/i.test(m))m='o celular não alcançou o link. Confira se o acesso do script está como "Qualquer pessoa" e se o link termina em /exec';
+    dmsg('Falha ao enviar ao Drive: '+m+'. Use Baixar como reserva.')}
   subindo=false;
 }
 $('enviarDriveH').onclick=()=>subirDrive('H');
