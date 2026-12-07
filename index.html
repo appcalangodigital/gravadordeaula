@@ -135,8 +135,8 @@ body.cel .lateral>h1,body.cel .lateral>.painelRemoto{display:flex}
 <div class="duo">
 <label>Coluna da marca
 <select id="col"><option value="c" selected>Completa</option><option value="f">Só bandeira</option></select></label>
-<label title="Menor = câmera mais longe">Zoom <span id="zV">1.00×</span>
-<input type="range" id="zoom" min="0.3" max="2" step="0.05" value="1"></label>
+<label title="1 = enquadramento mais aberto">Zoom <span id="zV">1.00×</span>
+<input type="range" id="zoom" min="1" max="2" step="0.05" value="1"></label>
 </div>
 <label class="ck2"><input type="checkbox" id="priv"> PDF só para mim (não sai no vídeo)</label>
 <label>Girar câmera<select id="gcam"><option value="0">Normal</option><option value="90">90° (celular deitado)</option><option value="180">180° (cabeça para baixo)</option><option value="270">270° (deitado, outro lado)</option></select></label>
@@ -360,7 +360,7 @@ function camPut(x,dx,dy,dw,dh,z){
   x.restore();
 }
 function camDraw(x,dx,dy,dw,dh){
-  let z=parseFloat($('zoom').value)||1;
+  let z=Math.max(1,parseFloat($('zoom').value)||1);
   {const ang=parseInt($('gcam').value)||0,vw=vCam.videoWidth,vh=vCam.videoHeight,ew=ang%180?vh:vw,eh=ang%180?vw:vh;
    if(z<1&&ew/eh>=dw/dh-0.01)z=1;}
   x.save();x.beginPath();x.rect(dx,dy,dw,dh);x.clip();
@@ -722,7 +722,7 @@ function rotuloCam(){$('bCam').textContent=camOn?'■ Desligar câmera':'1 · Li
 rotuloCam();
 async function pegaVideo(){
   let ultimo;
-  for(const v of [{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:FPS_GRAV,max:30}},{width:{ideal:1280},height:{ideal:720}},true]){
+  for(const v of [{width:{ideal:1280},height:{ideal:960},frameRate:{ideal:FPS_GRAV,max:30}},{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:FPS_GRAV,max:30}},{width:{ideal:1280},height:{ideal:720}},true]){
     try{return await navigator.mediaDevices.getUserMedia({video:v})}catch(e){ultimo=e}
   }
   throw ultimo;
