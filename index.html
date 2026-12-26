@@ -117,7 +117,7 @@ label.ck2:has(#gtela){display:none}
 body.leve #previa{display:none!important}
 body.leve #levev{display:block}
 /* celular deitado: texto do lado da câmera, imagem do outro */
-@media (orientation:landscape) and (max-height:600px){
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse){
 #tpBox,#tpCel{top:0!important;bottom:0!important;height:100%!important;max-height:100%!important;width:55vw!important;left:0!important;right:auto!important}
 #tpBox{overflow-y:auto}
 #tpView{order:1}#tpBar{order:2}#tpEditor,#tpCfgBox{order:3}
@@ -615,6 +615,7 @@ try{$('leve').checked=localStorage.getItem('gd_leve')==='1'}catch(e){}
 $('leve').addEventListener('change',()=>{try{localStorage.setItem('gd_leve',$('leve').checked?'1':'0')}catch(e){}});
 setInterval(()=>{const l=usaLeve(),v=$('levev');document.body.classList.toggle('leve',l);$('leve').disabled=gravando;
   if(l&&v.srcObject!==camS){v.srcObject=camS;v.play().catch(()=>{})}else if(!l&&v.srcObject)v.srcObject=null},400);
+if(modo==='pc')$('leve').parentElement.style.display='none';
 const worker=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),8)'])));
 let proximo=0,custoDraw=0,nQ=0,somaCusto=0;
 worker.onmessage=()=>{
@@ -1392,7 +1393,7 @@ setTimeout(()=>{set('tpGuiaPos',10);set('tpLado','topo');localStorage.setItem('t
 <script>
 (function(){
 function lado(){
-  const a=(screen.orientation&&screen.orientation.angle)??window.orientation??0,deit=matchMedia('(orientation:landscape) and (max-height:600px)').matches;
+  const a=(screen.orientation&&screen.orientation.angle)??window.orientation??0,deit=matchMedia('(orientation:landscape) and (max-height:600px) and (pointer:coarse)').matches;
   document.body.classList.toggle('camdir',deit&&(a===270||a===-90));
   const g=document.getElementById('tpGuiaPos');
   if(g&&matchMedia('(pointer:coarse)').matches){g.value=deit?45:10;g.dispatchEvent(new Event('input'))}
