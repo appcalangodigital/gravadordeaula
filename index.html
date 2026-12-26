@@ -1023,7 +1023,7 @@ if(modo==='cel'){
   function enviar(o){try{if(conn&&conn.open)conn.send(o)}catch(e){}}
   window.tpEnvCel=enviar;
   let ultSt='',ultStT=0;
-  function enviaSt(f){const o={t:'st',gravando,pausado,tempo:$('tempo').textContent,cam:camOn,pronto:!$('iniciar').disabled&&!cdRec,temPdf:!!pdf,fim:$('resultado').style.display==='block',vids:(!gravando?recs.filter(o=>o.blob&&!o.vazio).map(o=>o.tag):[]),msg:$('msg').textContent};const js=JSON.stringify(o);if(f!==true&&js===ultSt&&Date.now()-ultStT<2000)return;ultSt=js;ultStT=Date.now();enviar(o)}
+  function enviaSt(f){const o={t:'st',leve:$('leve').checked,gravando,pausado,tempo:$('tempo').textContent,cam:camOn,pronto:!$('iniciar').disabled&&!cdRec,temPdf:!!pdf,fim:$('resultado').style.display==='block',vids:(!gravando?recs.filter(o=>o.blob&&!o.vazio).map(o=>o.tag):[]),msg:$('msg').textContent};const js=JSON.stringify(o);if(f!==true&&js===ultSt&&Date.now()-ultStT<2000)return;ultSt=js;ultStT=Date.now();enviar(o)}
   setInterval(()=>enviaSt(),600);
   let wl=null;
   async function acordar(){try{if(navigator.wakeLock&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(e){}}
@@ -1063,6 +1063,7 @@ if(modo==='cel'){
       case 'drivecfg':try{localStorage.setItem('gdaula_drive',JSON.stringify({url:d.url,senha:d.senha}))}catch(e){}break;
       case 'drive':subirDrive('H');break;
       case 'tp':if(window.tpCelRecebe)window.tpCelRecebe(d);return;
+      case 'leve':if(!gravando){$('leve').checked=!!d.v;$('leve').dispatchEvent(new Event('change'));enviaSt(true)}break;
       case 'cam':if($('bCam').onclick)$('bCam').onclick();break;
       case 'rec':
         if(d.a==='ini'&&!$('iniciar').disabled){if(d.n!==undefined&&[...$('contRec').options].some(o=>o.value===String(d.n)))$('contRec').value=String(d.n);$('iniciar').click()}
@@ -1109,13 +1110,14 @@ if(modo==='cel'){
 
 if(modo==='pc'){
   const pn=document.createElement('div');pn.className='painelRemoto';
-  pn.innerHTML='<b>CELULAR (câmera e gravação)</b><input type="text" id="pcCod" inputmode="numeric" maxlength="6" placeholder="código de 6 números" autocomplete="off"><button id="pcCon">Conectar</button><div id="pcSt">Desconectado</div><button id="trocaModo">Trocar modo</button>';
+  pn.innerHTML='<b>CELULAR (câmera e gravação)</b><input type="text" id="pcCod" inputmode="numeric" maxlength="6" placeholder="código de 6 números" autocomplete="off"><button id="pcCon">Conectar</button><div id="pcSt">Desconectado</div><label style="font-weight:bold"><input type="checkbox" id="pcLeve" style="width:auto"> Gravação leve (sem molduras)</label><button id="trocaModo">Trocar modo</button>';
   $('lateral').insertBefore(pn,$('lateral').children[1]);
   $('trocaModo').onclick=()=>{location.hash='';location.reload()};
   let peer=null,conn=null,ultimoSt=0,ultimoPdf=null,envAnt='',msgAnt='';
   const pcSt=t=>{$('pcSt').textContent=t};
   function env(o){try{if(conn&&conn.open)conn.send(o)}catch(e){}}
   window.tpEnv=env;
+  $('pcLeve').onchange=()=>env({t:'leve',v:$('pcLeve').checked});
   try{const c=localStorage.getItem('gdaula_pc_cod');if(c)$('pcCod').value=c}catch(e){}
   async function enviaPdf(){
     if(!ultimoPdf||!conn||!conn.open)return;
@@ -1155,6 +1157,7 @@ if(modo==='pc'){
       $('res'+vRec.tag).style.display='block';$('resultado').style.display='block';
       pcSt('Vídeo recebido ✔ ('+(bl.size/1048576).toFixed(1)+' MB). Clique em Baixar.');vRec=null;return}
     if(d.t!=='st')return;
+    $('pcLeve').checked=!!d.leve;$('pcLeve').disabled=!!d.gravando;
     ultimoSt=Date.now();
     const vd=d.vids||[];['H'].forEach(t=>{$('trazer'+t).style.display=vd.includes(t)?'block':'none'});$('bDriveEnv').style.display=vd.includes('H')?'block':'none';pcSt('Celular conectado ✔');
     camOn=!!d.cam;
